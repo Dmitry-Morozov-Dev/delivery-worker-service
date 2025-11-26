@@ -1,0 +1,135 @@
+server:
+  port: 8081
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: delivery-worker
+  main:
+    allow-bean-definition-overriding: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:kafka:29092}
+    topic:
+      message.in: ${KAFKA_TOPIC_MESSAGES:messages}
+      events: ${KAFKA_TOPIC_EVENTS:events}
+      chat-persistence: ${KAFKA_TOPIC_CHAT_PERSISTENCE:chat-persistence-in}
+      notifications: ${KAFKA_TOPIC_NOTIFICATIONS:notifications-in}
+      dlq: ${KAFKA_TOPIC_DLQ:dlq-messages}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      compression-type: snappy
+      acks: all
+      retries: 3
+      linger-ms: 1
+      batch-size: 16384
+    consumer:
+      group-id: delivery-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      max-poll-records: 500
+      fetch-max-wait-ms: 500
+      isolation-level: read_committed
+
+redis:
+  pubsub:
+    cluster:
+      nodes: ${REDIS_PUBSUB_NODES:localhost:6381,localhost:6382,localhost:6383}
+    config:
+      connect-timeout-ms: 500
+      command-timeout-ms: 1000
+      shutdown-timeout-ms: 100
+      max-redirects: 3
+      topology-refresh-periodic-sec: 10
+      validate-cluster-node-membership: false
+
+  cache:
+    cluster:
+      nodes: ${REDIS_CACHE_NODES:localhost:6391,localhost:6392,localhost:6393}
+    config:
+      connect-timeout-ms: 500
+      command-timeout-ms: 1000
+      shutdown-timeout-ms: 100
+      max-redirects: 5
+      topology-refresh-periodic-sec: 10
+      validate-cluster-node-membership: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus,loggers
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  endpoint:
+    health:
+      show-details: always
+
+delivery:
+  worker:
+    id: ${WORKER_ID:worker-${random.uuid}}
+  discovery:
+    cache:
+      chat-edges:
+        ttl-seconds: 30
+        max-size: 100000
+      user-edge:
+        ttl-seconds: 30
+        max-size: 1000000
+  delivery:
+    fanout:
+      concurrency: 64
+    redis:
+      timeoutMs: 500
+      retry:
+        backoffMs: 100
+        maxAttempts: 2
+    channel:
+      prefix: "edge:"
+      suffix: ":messages:"
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      redisOps:
+        registerHealthIndicator: true
+        slidingWindowSize: 50
+        failureRateThreshold: 30
+        waitDurationInOpenState: 10s
+        recordExceptions:
+          - org.springframework.data.redis.RedisConnectionFailureException
+      kafkaProducer:
+        registerHealthIndicator: true
+        slidingWindowSize: 100
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+
+logging:
+  level:
+    root: INFO
+    org:
+      springframework: INFO
+      reactor.netty: INFO
+    com:
+      messenger:
+        delivery_worker_service: DEBUG
+
+network:
+  timeouts:
+    redis:
+      pubsub-command-timeout-ms: 1000
+      cache-command-timeout-ms: 3000
+    kafka:
+      request-timeout-ms: 30000
+
+# change in prod
+security:
+  kafka:
+    ssl:
+      enabled: ${KAFKA_SSL_ENABLED:false}
+      truststore-location: ${KAFKA_SSL_TRUSTSTORE_LOCATION:}
+      truststore-password: ${KAFKA_SSL_TRUSTSTORE_PASSWORD:}
