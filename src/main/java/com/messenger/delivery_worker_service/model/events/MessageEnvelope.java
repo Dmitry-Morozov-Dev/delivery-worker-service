@@ -7,6 +7,7 @@ import com.messenger.delivery_worker_service.model.enums.EventType;
 import com.messenger.delivery_worker_service.model.enums.MessageStatus;
 import lombok.Builder;
 import lombok.Value;
+import lombok.extern.jackson.Jacksonized;
 
 import java.util.List;
 
@@ -14,6 +15,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Value
 @Builder
+@Jacksonized
 public class MessageEnvelope {
     EventType type;
     String tempId;

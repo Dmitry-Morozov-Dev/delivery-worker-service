@@ -101,11 +101,13 @@ public class MessageDeliveryWorker {
     private Mono<Void> delivery(MessageEnvelope envelope, String envelopeJson) {
         return deliveryService.delivery(envelope, envelopeJson)
                 .then()
-                .doOnSuccess(v -> fanoutCounter.increment());
+                .doOnSuccess(v -> {
+                    fanoutCounter.increment();
+                });
     }
 
     private Mono<Void> sendToPersistence(MessageEnvelope envelope, String envelopeJson) {
-        if(envelope.getType() == EventType.ONLINE || envelope.getType() == EventType.TYPING){
+        if(envelope.getType() == EventType.ONLINE || envelope.getType() == EventType.TYPING || envelope.getType() == EventType.PARTICIPATE){
             return Mono.empty();
         }
         return kafkaProducer.send(persistenceTopic, null, envelopeJson)

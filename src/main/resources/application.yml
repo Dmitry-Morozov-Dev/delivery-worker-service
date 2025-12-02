@@ -9,7 +9,7 @@ spring:
   main:
     allow-bean-definition-overriding: true
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP:kafka:29092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     topic:
       message.in: ${KAFKA_TOPIC_MESSAGES:messages}
       events: ${KAFKA_TOPIC_EVENTS:events}
@@ -36,19 +36,19 @@ spring:
 
 redis:
   pubsub:
-    cluster:
-      nodes: ${REDIS_PUBSUB_NODES:localhost:6381,localhost:6382,localhost:6383}
+    host: ${REDIS_PUBSUB_HOST:localhost}
+    port: ${REDIS_PUBSUB_PORT:6379}
     config:
-      connect-timeout-ms: 500
-      command-timeout-ms: 1000
-      shutdown-timeout-ms: 100
+      connect-timeout-ms: 5000
+      command-timeout-ms: 10000
+      shutdown-timeout-ms: 1000
       max-redirects: 3
       topology-refresh-periodic-sec: 10
       validate-cluster-node-membership: false
 
   cache:
-    cluster:
-      nodes: ${REDIS_CACHE_NODES:localhost:6391,localhost:6392,localhost:6393}
+    host: ${REDIS_CACHE_HOST:localhost}
+    port: ${REDIS_CACHE_PORT:6380}
     config:
       connect-timeout-ms: 500
       command-timeout-ms: 1000
@@ -80,17 +80,16 @@ delivery:
       user-edge:
         ttl-seconds: 30
         max-size: 1000000
-  delivery:
-    fanout:
-      concurrency: 64
-    redis:
-      timeoutMs: 500
-      retry:
-        backoffMs: 100
-        maxAttempts: 2
-    channel:
-      prefix: "edge:"
-      suffix: ":messages:"
+  fanout:
+    concurrency: 64
+  redis:
+    timeoutMs: 500
+    backoffMs: 100
+    retry:
+      maxAttempts: 2
+  channel:
+    prefix: "edge:"
+    suffix: ":messages:"
 
 resilience4j:
   circuitbreaker:

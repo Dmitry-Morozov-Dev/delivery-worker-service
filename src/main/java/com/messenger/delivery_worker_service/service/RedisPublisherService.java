@@ -18,7 +18,7 @@ public class RedisPublisherService {
 
     private final ReactiveRedisTemplate<String, String> redisTemplate;
 
-    @Value("${delivery.redis.timeoutMs:500}")
+    @Value("${redis.pubsub.config.command-timeout-ms:5000}")
     private long publishTimeoutMs;
 
     @Value("${delivery.redis.retry.maxAttempts:2}")
@@ -34,8 +34,9 @@ public class RedisPublisherService {
                                 .filter(t -> t instanceof RedisConnectionException)
                 )
                 .timeout(Duration.ofMillis(publishTimeoutMs))
+                .doOnSuccess(e -> log.debug("published: " + message))
                 .onErrorResume(err -> {
-                    log.debug("Failed to publish to Redis channel {}: {}", channel, err.toString());
+                    log.debug("Failed to publish {} to Redis channel {}: {}", message, channel, err.toString());
                     return Mono.just(0L);
                 });
     }

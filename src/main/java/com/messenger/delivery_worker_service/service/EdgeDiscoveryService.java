@@ -5,7 +5,9 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -16,34 +18,45 @@ import java.util.Set;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class EdgeDiscoveryService {
 
     private final ReactiveRedisTemplate<String, String> cacheRedis;
 
-    @Value("${delivery.discovery.cache.chat-edges.ttl-seconds:30}")
-    private long chatEdgesTtlSeconds;
+    private final long chatEdgesTtlSeconds;
+    private final long chatEdgesMaxSize;
 
-    @Value("${delivery.discovery.cache.chat-edges.max-size:100000}")
-    private long chatEdgesMaxSize;
+    private final long userEdgeTtlSeconds;
+    private final long userEdgeMaxSize;
 
-    @Value("${delivery.discovery.cache.user-edge.ttl-seconds:30}")
-    private long userEdgeTtlSeconds;
+    private final Cache<String, Set<String>> chatEdgesCache;
+    private final Cache<String, String> userEdgeCache;
 
-    @Value("${delivery.discovery.cache.user-edge.max-size:1000000}")
-    private long userEdgeMaxSize;
+    public EdgeDiscoveryService(
+            @Qualifier("cacheRedisTemplate") ReactiveRedisTemplate<String, String> cacheRedis,
+            @Value("${delivery.discovery.cache.chat-edges.ttl-seconds:30}") long chatEdgesTtlSeconds,
+            @Value("${delivery.discovery.cache.chat-edges.max-size:100000}") long chatEdgesMaxSize,
+            @Value("${delivery.discovery.cache.user-edge.ttl-seconds:30}") long userEdgeTtlSeconds,
+            @Value("${delivery.discovery.cache.user-edge.max-size:1000000}") long userEdgeMaxSize
+    ) {
+        this.cacheRedis = cacheRedis;
 
-    private final Cache<String, Set<String>> chatEdgesCache = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofSeconds(chatEdgesTtlSeconds))
-            .maximumSize(chatEdgesMaxSize)
-            .recordStats()
-            .build();
+        this.chatEdgesTtlSeconds = chatEdgesTtlSeconds;
+        this.chatEdgesMaxSize = chatEdgesMaxSize;
+        this.userEdgeTtlSeconds = userEdgeTtlSeconds;
+        this.userEdgeMaxSize = userEdgeMaxSize;
 
-    private final Cache<String, String> userEdgeCache = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofSeconds(userEdgeTtlSeconds))
-            .maximumSize(userEdgeMaxSize)
-            .recordStats()
-            .build();
+        this.chatEdgesCache = Caffeine.newBuilder()
+                .expireAfterWrite(Duration.ofSeconds(chatEdgesTtlSeconds))
+                .maximumSize(chatEdgesMaxSize)
+                .recordStats()
+                .build();
+
+        this.userEdgeCache = Caffeine.newBuilder()
+                .expireAfterWrite(Duration.ofSeconds(userEdgeTtlSeconds))
+                .maximumSize(userEdgeMaxSize)
+                .recordStats()
+                .build();
+    }
 
     @CircuitBreaker(name = "redisOps", fallbackMethod = "fallbackEdges")
     public Flux<String> getActiveEdges(String chatId) {

@@ -54,7 +54,7 @@ public class RedisConfig {
     @Bean("cacheRedisConnectionFactory")
     public ReactiveRedisConnectionFactory cacheRedisConnectionFactory(
             @Value("${redis.cache.host:redis-cache}") String host,
-            @Value("${redis.cache.port:6379}") int port,
+            @Value("${redis.cache.port:6380}") int port,
             RedisClusterSettings cacheSettings) {
 
         return createStandaloneFactory(host, port, cacheSettings);

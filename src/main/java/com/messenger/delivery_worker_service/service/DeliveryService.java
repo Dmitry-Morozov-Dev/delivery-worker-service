@@ -58,7 +58,7 @@ public class DeliveryService {
 
         EventType type = envelope.getType();
 
-        if (type == EventType.DELIVERED || type == EventType.READ) {
+        if (type == EventType.DELIVERED || type == EventType.READ || type == EventType.PARTICIPATE) {
             return handleUnicastEvent(envelope, rawJson)
                     .doOnSuccess(v -> {
                         fanoutLatency.record(Duration.ofNanos(System.nanoTime() - start));
@@ -124,6 +124,7 @@ public class DeliveryService {
 
     private Mono<Long> publishToEdge(String edgeId, String json) {
         String channel = "edge:" + edgeId + ":messages:in";
-        return redisPublisherService.publish(channel, json);
+        return redisPublisherService.publish(channel, json)
+                .doOnSuccess(e -> log.debug("Successs"));
     }
 }
